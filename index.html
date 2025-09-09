@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF Page Numbering Tool</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .loader {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #4f46e5;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .position-selector .option {
+            border: 2px solid #d1d5db;
+            transition: all 0.2s ease-in-out;
+        }
+        .position-selector .option.selected {
+            border-color: #4f46e5;
+            background-color: #eef2ff;
+            transform: scale(1.05);
+        }
+         .position-selector .dot {
+            width: 8px;
+            height: 8px;
+            background-color: #6366f1;
+            border-radius: 50%;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="container mx-auto max-w-6xl w-full">
+        <div class="bg-white rounded-2xl shadow-xl p-6 md:p-8">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800">PDF Page Numbering Tool</h1>
+                <p class="text-gray-500 mt-2">Add customizable page numbers to your PDF documents.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+                <!-- Controls Column -->
+                <div class="lg:col-span-1 space-y-6">
+                    <div>
+                        <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Upload PDF</h2>
+                        <input type="file" id="pdfLoader" accept=".pdf" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                    </div>
+
+                    <div id="controls" class="space-y-6 hidden">
+                        <!-- Position -->
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700 mb-3">Position</h3>
+                            <div id="position-selector" class="grid grid-cols-3 gap-2 position-selector">
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-start items-start" data-position="top-left"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-center items-start" data-position="top-center"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-end items-start" data-position="top-right"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-start items-center" data-position="middle-left"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-center items-center" data-position="middle-center"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-end items-center" data-position="middle-right"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-start items-end" data-position="bottom-left"><div class="dot"></div></div>
+                                <div class="option selected rounded-md p-4 cursor-pointer flex justify-center items-end" data-position="bottom-center"><div class="dot"></div></div>
+                                <div class="option rounded-md p-4 cursor-pointer flex justify-end items-end" data-position="bottom-right"><div class="dot"></div></div>
+                            </div>
+                        </div>
+
+                        <!-- Format & Style -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="format-select" class="block text-sm font-medium text-gray-700 mb-1">Format</label>
+                                <select id="format-select" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                    <option value="n">1, 2, 3...</option>
+                                    <option value="n_of_N" selected>1 of N</option>
+                                    <option value="page_n">Page 1</option>
+                                    <option value="page_n_of_N">Page 1 of N</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="font-select" class="block text-sm font-medium text-gray-700 mb-1">Font</label>
+                                <select id="font-select" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                    <option value="Helvetica">Helvetica</option>
+                                    <option value="Times-Roman">Times New Roman</option>
+                                    <option value="Courier">Courier</option>
+                                </select>
+                            </div>
+                            <div>
+                               <label for="font-size" class="block text-sm font-medium text-gray-700 mb-1">Font Size</label>
+                               <input type="number" id="font-size" value="12" min="6" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                            </div>
+                             <div>
+                                <label for="font-color" class="block text-sm font-medium text-gray-700 mb-1">Color</label>
+                                <input type="color" id="font-color" value="#000000" class="w-full h-10 p-1 rounded-md border-gray-300">
+                            </div>
+                        </div>
+                        
+                        <!-- Page Range -->
+                        <div>
+                            <h3 class="text-lg font-semibold text-gray-700 mb-3">Page Range</h3>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <label for="start-page" class="block text-sm font-medium text-gray-700 mb-1">Start Page</label>
+                                    <input type="number" id="start-page" value="1" min="1" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div>
+                                    <label for="end-page" class="block text-sm font-medium text-gray-700 mb-1">End Page</label>
+                                    <input type="number" id="end-page" value="1" min="1" class="w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Status & Download Column -->
+                <div class="lg:col-span-1 bg-gray-50 rounded-lg p-6 flex flex-col items-center justify-center min-h-[400px]">
+                    <div id="placeholder" class="text-center text-gray-500">
+                        <svg class="mx-auto h-16 w-16 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                        </svg>
+                        <p class="mt-4 text-lg">Your document is ready to be numbered.</p>
+                        <p class="text-sm">Start by uploading a PDF file.</p>
+                    </div>
+                     <div id="loader" class="loader hidden"></div>
+                     <div id="file-info" class="text-center text-gray-700 hidden">
+                         <svg class="mx-auto h-16 w-16 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                         </svg>
+                         <h3 id="file-name" class="mt-4 text-xl font-semibold"></h3>
+                         <p id="page-count" class="mt-1 text-gray-500"></p>
+                    </div>
+
+                    <button id="downloadBtn" class="w-full max-w-xs mt-8 bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-transform transform hover:scale-105 shadow-lg flex items-center justify-center disabled:bg-indigo-300 disabled:cursor-not-allowed hidden">
+                        <span id="downloadBtnText">Add Numbers & Download</span>
+                        <div id="downloadLoader" class="loader !w-6 !h-6 !border-4 !border-t-white hidden ml-3"></div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js`;
+
+        const pdfLoader = document.getElementById('pdfLoader');
+        const controls = document.getElementById('controls');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const placeholder = document.getElementById('placeholder');
+        const fileInfo = document.getElementById('file-info');
+        const loader = document.getElementById('loader');
+
+        const positionSelector = document.getElementById('position-selector');
+        const formatSelect = document.getElementById('format-select');
+        const fontSelect = document.getElementById('font-select');
+        const fontSizeInput = document.getElementById('font-size');
+        const fontColorInput = document.getElementById('font-color');
+        const startPageInput = document.getElementById('start-page');
+        const endPageInput = document.getElementById('end-page');
+
+        let pdfFile = null;
+        let totalPages = 0;
+
+        pdfLoader.addEventListener('change', handleFileSelect);
+        downloadBtn.addEventListener('click', processAndDownloadPdf);
+
+        positionSelector.addEventListener('click', (e) => {
+            const target = e.target.closest('.option');
+            if (!target) return;
+            positionSelector.querySelector('.selected').classList.remove('selected');
+            target.classList.add('selected');
+        });
+
+        async function handleFileSelect(e) {
+            const file = e.target.files[0];
+            if (!file || file.type !== 'application/pdf') {
+                resetUI();
+                return;
+            }
+            pdfFile = file;
+            placeholder.classList.add('hidden');
+            fileInfo.classList.add('hidden');
+            loader.classList.remove('hidden');
+
+            const fileReader = new FileReader();
+            fileReader.onload = async (event) => {
+                const typedarray = new Uint8Array(event.target.result);
+                try {
+                    const pdfJSDoc = await pdfjsLib.getDocument({ data: typedarray }).promise;
+                    totalPages = pdfJSDoc.numPages;
+                    
+                    loader.classList.add('hidden');
+                    fileInfo.classList.remove('hidden');
+                    document.getElementById('file-name').textContent = pdfFile.name;
+                    document.getElementById('page-count').textContent = `${totalPages} pages`;
+                    
+                    startPageInput.value = 1;
+                    startPageInput.max = totalPages;
+                    endPageInput.value = totalPages;
+                    endPageInput.max = totalPages;
+
+                    controls.classList.remove('hidden');
+                    downloadBtn.classList.remove('hidden');
+
+                } catch (error) {
+                    console.error('Error reading PDF for page count:', error);
+                    alert('Could not read the PDF file. It might be corrupted.');
+                    resetUI();
+                }
+            };
+            fileReader.readAsArrayBuffer(file);
+        }
+
+        function resetUI() {
+            pdfFile = null;
+            totalPages = 0;
+            controls.classList.add('hidden');
+            downloadBtn.classList.add('hidden');
+            fileInfo.classList.add('hidden');
+            loader.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+        }
+
+        async function processAndDownloadPdf() {
+            if (!pdfFile) return;
+
+            setDownloadButtonState(true);
+
+            try {
+                const { PDFDocument, rgb, StandardFonts } = PDFLib;
+
+                const existingPdfBytes = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(existingPdfBytes);
+
+                const fontMap = {
+                    'Helvetica': StandardFonts.Helvetica,
+                    'Times-Roman': StandardFonts.TimesRoman,
+                    'Courier': StandardFonts.Courier,
+                };
+                const selectedFont = await pdfDoc.embedFont(fontMap[fontSelect.value]);
+                
+                const pages = pdfDoc.getPages();
+                const fontSize = parseInt(fontSizeInput.value, 10);
+                const colorHex = fontColorInput.value;
+                const color = rgb(
+                    parseInt(colorHex.slice(1, 3), 16) / 255,
+                    parseInt(colorHex.slice(3, 5), 16) / 255,
+                    parseInt(colorHex.slice(5, 7), 16) / 255
+                );
+                
+                const startPage = parseInt(startPageInput.value, 10);
+                const endPage = parseInt(endPageInput.value, 10);
+
+                if(startPage > endPage || startPage < 1 || endPage > totalPages) {
+                    alert("Invalid page range selected.");
+                    setDownloadButtonState(false);
+                    return;
+                }
+
+                for (let i = startPage - 1; i < endPage; i++) {
+                    const page = pages[i];
+                    const { width, height } = page.getSize();
+                    const pageNum = i + 1;
+                    let text = '';
+                    
+                    switch (formatSelect.value) {
+                        case 'n': text = `${pageNum}`; break;
+                        case 'n_of_N': text = `${pageNum} of ${totalPages}`; break;
+                        case 'page_n': text = `Page ${pageNum}`; break;
+                        case 'page_n_of_N': text = `Page ${pageNum} of ${totalPages}`; break;
+                    }
+
+                    const textWidth = selectedFont.widthOfTextAtSize(text, fontSize);
+                    const textHeight = selectedFont.heightAtSize(fontSize);
+                    const margin = 30;
+                    
+                    const position = positionSelector.querySelector('.selected').dataset.position;
+                    let x, y;
+                    
+                    // Horizontal alignment
+                    if (position.includes('left')) x = margin;
+                    else if (position.includes('center')) x = (width - textWidth) / 2;
+                    else if (position.includes('right')) x = width - textWidth - margin;
+                    
+                    // Vertical alignment
+                    if (position.includes('top')) y = height - textHeight - margin;
+                    else if (position.includes('middle')) y = (height - textHeight) / 2;
+                    else if (position.includes('bottom')) y = margin;
+                    
+                    page.drawText(text, { x, y, font: selectedFont, size: fontSize, color });
+                }
+
+                const pdfBytes = await pdfDoc.save();
+                
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `numbered_${pdfFile.name}`;
+                document.body.appendChild(a);
+                a.click();
+                
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+            } catch (error) {
+                console.error('Failed to process PDF:', error);
+                alert('An error occurred while adding page numbers.');
+            } finally {
+                setDownloadButtonState(false);
+            }
+        }
+        
+        function setDownloadButtonState(isLoading) {
+            const btn = document.getElementById('downloadBtn');
+            const btnText = document.getElementById('downloadBtnText');
+            const btnLoader = document.getElementById('downloadLoader');
+            if (isLoading) {
+                btn.disabled = true;
+                btnText.textContent = 'Processing...';
+                btnLoader.classList.remove('hidden');
+            } else {
+                btn.disabled = false;
+                btnText.textContent = 'Add Numbers & Download';
+                btnLoader.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
